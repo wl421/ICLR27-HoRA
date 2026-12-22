@@ -1,0 +1,222 @@
+# coding=utf-8
+# Copyright 2023-present the HuggingFace Inc. team.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""
+HashedLinear implementation for LoRA A matrix compression.
+Adapted from HashedNets (Chen et al., 2015) for use in LoRA architecture.
+"""
+
+import torch
+import torch.nn as nn
+from torch.nn import Parameter
+from torch.nn import init
+import math
+import xxhash
+
+
+class HashedLinear(nn.Module):
+    """
+    Hashed Linear layer for LoRA A matrix compression.
+    
+    This layer replaces the standard Linear layer in LoRA A with a compressed
+    version using hash-based parameter sharing. Multiple virtual weights share
+    the same compressed weight through a deterministic hash function.
+    
+    Args:
+        in_features: Input feature dimension
+        out_features: Output feature dimension (LoRA rank r)
+        compression: Compression ratio (0~1), e.g., 0.5 means 50% of original size
+        xi: Whether to use sign hashing to reduce hash collision effects
+        bias: Whether to use bias (typically False for LoRA A)
+        hash_seed: Random seed for hash function (MUST BE FIXED for reproducibility during inference)
+        dtype: Data type for weights (default: torch.bfloat16)
+    """
+    _debug_counter = 0
+    
+    def __init__(self, in_features, out_features, compression=0.5,
+                 xi=False, bias=False, hash_seed=2, module_id=0, dtype=torch.bfloat16):
+        super(HashedLinear, self).__init__()
+        self.hash_seed = hash_seed  # FIXED seed for deterministic hashing
+        self.module_id = module_id  # unique per LoRA layer for distinct hash mappings
+        self.use_bias = bias
+        self.xi = xi
+        self.dtype = dtype
+        
+        self.in_features = in_features
+        self.out_features = out_features
+        
+        # Virtual size (uncompressed)
+        self.size_w = in_features * out_features
+        
+        # Compressed size
+        self.hsize_w = math.ceil(self.size_w * compression)
+        
+        # Actual trainable compressed weight (named with lora_ prefix for save compatibility)
+        self.lora_h_weight = Parameter(torch.Tensor(self.hsize_w).to(dtype))
+        
+        # Bias (typically not used in LoRA A)
+        if bias:
+            self.h_bias = Parameter(torch.Tensor(out_features).to(dtype))
+        else:
+            self.register_parameter('h_bias', None)
+        
+        # Configure hash mapping
+        self._hash_config()
+        
+        # Initialize parameters
+        self.reset_parameters()
+    
+    def _hash_config(self):
+        """
+        Generate hash mapping from virtual weight matrix to compressed weight vector.
+        Creates idxW matrix that maps each (i,j) position to a compressed weight index.
+        
+        IMPORTANT: idxW and xiW are registered as buffers (not Parameters) since they
+        are deterministically generated from hash_seed and should not be trained.
+        They are saved in checkpoint to ensure reproducibility during inference.
+        """
+        # Generate hash index matrix
+        idxW_tensor = self._hash_func(self.hsize_w, self.out_features, self.in_features, 'idxW')
+        self.register_buffer('idxW', idxW_tensor, persistent=False)
+        
+        # Generate sign hash matrix if xi is enabled
+        if self.xi:
+            xi_raw = self._hash_func(2, self.out_features, self.in_features, 'xiW')
+            # Convert 0,1 to -1,+1
+            xi_tensor = xi_raw.float().add(1).mul(2).add(-3).to(self.dtype)
+            self.register_buffer('xiW', xi_tensor, persistent=False)
+        else:
+            self.register_buffer('xiW', None, persistent=False)
+
+        if HashedLinear._debug_counter < 3:
+            # print(f"\n{'='*20} [HashedLinear Init] Layer #{HashedLinear._debug_counter} {'='*20}")
+            # print(f"  > Seed: {self.hash_seed}, Module ID: {self.module_id}")
+            # print(f"  > Shape: Out={self.out_features}, In={self.in_features}")
+            # print(f"  > Compression: {self.hsize_w} / {self.size_w} params ({self.hsize_w/self.size_w:.2%})")
+            # print(f"  > xi (sign hashing): {self.xi}")
+            
+            if self.xi:
+                unique_vals = torch.unique(self.xiW)
+            #     print(f"  > xiW Check:")
+            #     print(f"    - Unique values: {unique_vals.tolist()}")
+            #     print(f"    - Sample (5x5):\n{self.xiW[:5, :5]}")
+            
+            # print(f"  > idxW Check:")
+            # print(f"    - Range: [{self.idxW.min()}, {self.idxW.max()}] (Should be < {self.hsize_w})")
+            # print(f"    - Sample (5x5):\n{self.idxW[:5, :5]}")
+            
+            # print(f"{'='*60}\n")
+            HashedLinear._debug_counter += 1
+    
+    def _hash_func(self, hN, size_out, size_in, extra_str=''):
+        """
+        Deterministic hash function: map matrix coordinates (i, j) to compressed vector index [0, hN).
+        Uses xxhash with FIXED seed for reproducibility.
+        
+        Args:
+            hN: Size of compressed weight vector
+            size_out: Number of rows in virtual matrix
+            size_in: Number of columns in virtual matrix
+            extra_str: Extra string to distinguish different hash purposes
+            
+        Returns:
+            idx: LongTensor of shape (size_out, size_in) with values in [0, hN)
+        """
+        seed = self.hash_seed
+        vals = []
+        for i in range(size_out):
+            for j in range(size_in):
+                key = f'{i}_{j}{extra_str}_M{self.module_id}'
+                vals.append(xxhash.xxh32(key, seed=seed).intdigest() % hN)
+        return torch.LongTensor(vals).reshape(size_out, size_in)
+    
+    def reset_parameters(self):
+        """
+        Initialize compressed weights to match the statistics of a standard
+        nn.Linear(in_features, out_features) with Kaiming Uniform init.
+        CRITICAL: fan_in must be self.in_features (the virtual matrix's input
+        dim), NOT hsize_w (the compressed storage size).
+        """
+        fan_in = self.in_features
+        gain = init.calculate_gain('leaky_relu', math.sqrt(5))
+        std = gain / math.sqrt(fan_in)
+        bound = math.sqrt(3.0) * std
+        with torch.no_grad():
+            self.lora_h_weight.uniform_(-bound, bound)
+        if self.use_bias:
+            bound = 1 / math.sqrt(fan_in)
+            init.uniform_(self.h_bias, -bound, bound)
+    
+    def forward(self, x):
+        """
+        Forward pass: reconstruct virtual weight matrix and perform linear transformation.
+        
+        Args:
+            x: Input tensor of shape (batch, in_features)
+            
+        Returns:
+            output: Output tensor of shape (batch, out_features)
+        """
+        # Reconstruct virtual weight matrix using advanced indexing
+        weight = self.lora_h_weight[self.idxW]
+        
+        # Apply sign hashing if enabled
+        if self.xi and self.xiW is not None:
+            weight = weight * self.xiW
+        
+        # Perform linear transformation: y = xW^T + b
+        output = torch.nn.functional.linear(x, weight, self.h_bias)
+        
+        return output
+    
+    def extra_repr(self):
+        """String representation for debugging."""
+        return 'in_features={}, out_features={}, compression={:.2%}, xi={}, bias={}, hash_seed={}, module_id={}'.format(
+            self.in_features, self.out_features,
+            self.hsize_w / self.size_w,
+            self.xi, self.use_bias is not None, self.hash_seed, self.module_id
+        )
+    
+    def get_compression_stats(self):
+        """
+        Get compression statistics.
+        
+        Returns:
+            dict: Statistics including virtual size, compressed size, and compression ratio
+        """
+        return {
+            'virtual_params': self.size_w,
+            'compressed_params': self.hsize_w,
+            'compression_ratio': self.hsize_w / self.size_w,
+            'params_saved': self.size_w - self.hsize_w,
+            'savings_percent': (1 - self.hsize_w / self.size_w) * 100
+        }
+    
+    def reconstruct_full_lora_A(self):
+        """
+        Reconstruct the full LoRA A matrix from the compressed w weights.
+        Expands the trained compressed weights into a dense A matrix in standard LoRA layout.
+
+        Returns:
+            torch.Tensor: Full LoRA A matrix of shape (out_features, in_features).
+        """
+        # Reconstruct full weight matrix using the same forward logic.
+        weight = self.lora_h_weight[self.idxW]
+        
+        # Apply sign hashing when enabled.
+        if self.xi and self.xiW is not None:
+            weight = weight * self.xiW
+            
+        return weight.detach().clone()
