@@ -1,6 +1,6 @@
 # HoRA
 
-### HoRA: Rethinking Multimodal Low-Rank Adaption as Implicit Parameterization
+### HoRA: Rethinking Multimodal Low-Rank Adaptation as Implicit Parameterization
 
 <table align="center">
   <tr>
@@ -26,6 +26,11 @@
 - [LLaMA-2-7B-Chat-HF](https://huggingface.co/meta-llama/Llama-2-7b-chat-hf)
 - [Qwen2-7B-Instruct](https://huggingface.co/Qwen/Qwen2-7B-Instruct)
 
+#### Pre-trained Projectors(LLaMA-2-7B)
+
+- **VisualText:** [visual_pretrain.bin](https://huggingface.co/ahsgdxhs/Crab/blob/main/visual_pretrain.bin)
+- **Audio-Visual-Text:** [visual_pretrain.bin](https://huggingface.co/ahsgdxhs/Crab/blob/main/visual_pretrain.bin) and [audio_pretrain.bin](https://huggingface.co/ahsgdxhs/Crab/blob/main/audio_pretrain.bin)
+
 ### 2. Prepare Datasets
 
 This repository provides examples for both **audio-visual-text** and **visual-text** settings.
@@ -39,9 +44,9 @@ This repository provides examples for both **audio-visual-text** and **visual-te
 
 ##### Audio-Visual-Text
 
-- AVE annotation & JSON: [coming soon]()
+- AVE annotation & JSON: [AVE_data](https://huggingface.co/yake0409/MokA_AudioVisualText/tree/main/AVE_data)
 - AVE raw audio/video: [AVE](https://github.com/YapengTian/AVE-ECCV18)
-- MUSIC-AVQA annotation & JSON: [coming soon]()
+- MUSIC-AVQA annotation & JSON: [MUSIC_AVQA_data](https://huggingface.co/yake0409/MokA_AudioVisualText/tree/main/MUSIC_AVQA_data)
 - MUSIC-AVQA raw audio/video: [MUSIC-AVQA](https://github.com/GeWu-Lab/MUSIC-AVQA)
 
 ##### Visual-Text
@@ -80,11 +85,11 @@ Read [VisualText/README_VT.md](VisualText/README_VT.md) for detailed information
 ## 📃 BibTeX
 
 ```bibtex
-@article{hora2026,
-  title={HoRA: Rethinking Multimodal Low-Rank Adaption as Implicit Parameterization},
+@article{hora2027,
+  title={HoRA: Rethinking Multimodal Low-Rank Adaptation as Implicit Parameterization},
   author={},
   journal={},
-  year={2026}
+  year={2027}
 }
 ```
 

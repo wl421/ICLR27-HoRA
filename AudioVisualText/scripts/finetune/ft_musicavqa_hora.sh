@@ -92,9 +92,9 @@ torchrun --nproc_per_node $NPROC_PER_NODE \
     --visual_hash_compression 0.6 \
     --visual_hash_use_xi True \
     --visual_hash_seed 2 \
-    --audio_hash_compression 0.5 \
+    --audio_hash_compression 0.6 \
     --audio_hash_use_xi True \
     --audio_hash_seed 3 \
-    --text_hash_compression 0.6 \
+    --text_hash_compression 0.5 \
     --text_hash_use_xi True \
     --text_hash_seed 5

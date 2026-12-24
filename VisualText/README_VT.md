@@ -60,7 +60,7 @@ Edit `eval_benchmarks/seed/seed.py` (around lines 521-528 575);
 
 Edit `shell/train.sh`:
 
-- `LLM_NAME`: set to `llama` or `qwen`
+- `LLM_NAME`: set to `llama`
 - `OUTPUT_DIR`: output directory for trained checkpoints
 - `--deepspeed`: DeepSpeed config path
 - `--report_to`: set to `none` for local runs if you do not use Weights & Biases
@@ -173,10 +173,10 @@ Examples:
 python eval_benchmarks/mmbench/eval_mmbench.py --results_dir eval_benchmarks/results/MMBench/final_test
 
 # MME
-python eval_benchmarks/mme/eval_mme.py --result_file eval_benchmarks/results/MME/final_test
+python eval_benchmarks/mme/eval_mme.py --results_dir eval_benchmarks/results/MME/final_test
 
 # POPE
-python eval_benchmarks/pope/cal_pope.py --result_file eval_benchmarks/results/POPE/final_test
+python eval_benchmarks/pope/cal_pope.py --results_dir eval_benchmarks/results/POPE/final_test
 
 # SEED-Bench
 python eval_benchmarks/seed/eval_seed.py --results_dir eval_benchmarks/results/SEED/final_test
@@ -189,15 +189,14 @@ python eval_benchmarks/seed/eval_seed.py --results_dir eval_benchmarks/results/S
 | Backbone | MMBench Acc. | POPE Acc. | SEED-Bench Acc. | MME Score |
 |---|---:|---:|---:|---:|
 | LLaMA-2-7B-Chat | 61.42 | 80.08 | 45.64 | 1087.70 |
-| Qwen2-7B-Instruct | 76.36 | 81.98 | 58.43 | 1236.58 |
+| Qwen2-7B-Instruct | 76.36 | 81.98 | 58.43 | 1252.65 |
 
 ---
 
 ## 🍃 Our Checkpoints
 
-> 🔗 *(Pretrained checkpoints will be released after the review period. The current code supports reproducing the experiments from publicly available base models.)*
+> 🔗 *(Fine-tuned checkpoints are available on Hugging Face.)*
 
-- 📃 **VisualText (HoRA, LLaMA-2-7B-Chat)**
-- 📃 **VisualText (HoRA, Qwen2-7B-Instruct)**
+- 📃 **VisualText (HoRA, LLaMA-2-7B-Chat)**: [VisualText](https://huggingface.co/wangli303/ICLR27_HoRA_checkpoint/tree/main/HoRA_VisualText)
 
 ---

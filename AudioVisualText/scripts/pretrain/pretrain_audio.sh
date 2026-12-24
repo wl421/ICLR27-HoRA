@@ -12,7 +12,7 @@ RANK=0
 
 
 
-LLM_NAME=qwen
+LLM_NAME=llama
 llama_ckpt_path=weight/Llama-2-7b-chat-hf
 qwen_ckpt_path=weight/Qwen2-7B-Instruct
 if [ "$LLM_NAME" = "qwen" ]; then

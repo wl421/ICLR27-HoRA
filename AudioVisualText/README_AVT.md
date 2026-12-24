@@ -121,18 +121,17 @@ python scripts/evaluation/avqa_eval.py
 
 | Backbone | AVE Acc. | MUSIC-AVQA Acc. |
 |---|---:|---:|
-| LLaMA-2-7B-Chat | 78.39 | 79.29 |
+| LLaMA-2-7B-Chat | 78.88 | 79.29 |
 | Qwen2-7B-Instruct | 80.16 | 79.60 |
 
+> **Note:** For LLaMA-2-7B-Chat, the AVE accuracy of 78.88% corresponds to the released checkpoint, while the paper reports an average of 78.39% over four runs.
 ---
 
 ## 🍃 Our Checkpoints
 
-> 🔗 *(Pretrained checkpoints will be released after the review period. The current code supports reproducing the experiments from publicly available base models.)*
+> 🔗 *(Fine-tuned checkpoints are available on Hugging Face.)*
 
-- 📃 **AVE (HoRA, LLaMA-2-7B-Chat)**
-- 📃 **MUSIC-AVQA (HoRA, LLaMA-2-7B-Chat)**
-- 📃 **AVE (HoRA, Qwen2-7B-Instruct)**
-- 📃 **MUSIC-AVQA (HoRA, Qwen2-7B-Instruct)**
+- 📃 **AVE (HoRA, LLaMA-2-7B-Chat)**: [AVE](https://huggingface.co/wangli303/ICLR27_HoRA_checkpoint/tree/main/HoRA_AudioVisualText/HoRA_AVE_checkpoint)
+- 📃 **MUSIC-AVQA (HoRA, LLaMA-2-7B-Chat)**: [MUSIC-AVQA](https://huggingface.co/wangli303/ICLR27_HoRA_checkpoint/tree/main/HoRA_AudioVisualText/HoRA_AVQA_checkpoint)
 
 ---

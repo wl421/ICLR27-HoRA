@@ -21,7 +21,7 @@ export NCCL_NVLS_ENABLE=0
 export PYTHONPATH="${PYTHONPATH}:$(pwd)"
 
 
-# ===== LLM Selection: set to "llama" or "qwen" =====
+# ===== LLM Selection: set to "llama" =====
 LLM_NAME=llama
 
 BASE_RUN_NAME=${LLM_NAME}_VT
